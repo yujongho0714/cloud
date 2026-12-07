@@ -80,7 +80,7 @@
       "#jdc-pill i{width:8px;height:8px;border-radius:50%;background:#9aa0ad;display:block}" +
       "#jdc-pill.mini{padding:7px;opacity:.75}#jdc-pill.mini span{display:none}" +
       "#jdc-pill.ok i{background:#3ccf6b}#jdc-pill.warn i{background:#ffbf3c}#jdc-pill.err i{background:#ff5a5a}" +
-      "#jdc-panel{position:fixed;left:10px;bottom:calc(52px + env(safe-area-inset-bottom,0px));z-index:2147483001;width:min(330px,calc(100vw - 20px));background:#fff;color:#111216;border-radius:12px;box-shadow:0 12px 36px rgba(0,0,0,.3);padding:16px;font:14px/1.55 'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif}" +
+      "#jdc-panel{position:fixed;left:10px;bottom:calc(52px + env(safe-area-inset-bottom,0px));z-index:2147483001;width:min(330px,calc(100vw - 20px));background:#fff;color:#111216;border-radius:12px;box-shadow:0 12px 36px rgba(0,0,0,.3);padding:16px;max-height:calc(100vh - 80px);overflow:auto;box-sizing:border-box;font:14px/1.55 'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif}" +
       "#jdc-panel b.t{display:block;font-size:16px;margin-bottom:4px}" +
       "#jdc-panel p{margin:0 0 12px;color:#4b5060;word-break:keep-all}" +
       "#jdc-panel .r{display:flex;flex-wrap:wrap;gap:6px}" +
@@ -114,23 +114,57 @@
     if (ui.panel && !ui.panel.classList.contains("jdc-hide")) renderPanel();
   }
   function flash(msg){ setPill("ok", msg); clearTimeout(flash.t); flash.t = setTimeout(function(){ if (api.state === "ok") setPill("ok", "클라우드 저장 켜짐"); }, 2200); }
+  /* ---------- 계정 창: 두 서버 로그인 · 로그아웃을 한 곳에서 ----------
+     ① 클라우드 저장 = 앱 내용 저장 (taekwondo-wordgame · 관장님 구글 계정 ADMIN)
+     ② 출결 명단 = 원생 명단 · 띠 · 줄넘기 급 (출결 서버 · 출결 계정 이메일/비밀번호, jd-roster.js) */
+  var ROSTER_JS = "https://yujongho0714.github.io/allinone/jd-roster.js";
+  function needRoster(){
+    if (window.JDR || needRoster.p) return;
+    needRoster.p = loadScript(ROSTER_JS).then(function(){ if (window.JDR) { window.JDR.on(function(){ if (ui.panel && !ui.panel.classList.contains("jdc-hide")) renderPanel(); }); } }).catch(function(){ needRoster.p = null; });
+  }
   function renderPanel(){
     var p = ui.panel; p.innerHTML = "";
-    var t = document.createElement("b"); t.className = "t"; t.textContent = "클라우드 저장"; p.appendChild(t);
-    var d = document.createElement("p");
-    if (!db) d.textContent = "인터넷에 연결되지 않았거나 클라우드를 불러오지 못했어요. 이 기기에는 계속 저장돼요.";
-    else if (allowed) d.textContent = (user ? user.email + "로 로그인됨. " : "") + "바꾼 내용이 자동으로 저장되고, 다른 기기에서 열어도 그대로 나와요.";
-    else d.textContent = "관장님 계정(" + ADMIN + ")으로 로그인하면 이 앱 내용이 클라우드에 저장돼요. 로그인 전에는 이 기기에만 저장돼요.";
-    p.appendChild(d);
-    var r = document.createElement("div"); r.className = "r"; p.appendChild(r);
-    function btn(label, fn, main){ var b = document.createElement("button"); b.type = "button"; b.textContent = label; if (main) b.className = "main"; b.addEventListener("click", fn); r.appendChild(b); }
-    if (db && !PUBLIC){ if (user) btn("로그아웃", function(){ auth.signOut().then(function(){ location.reload(); }); }); else btn("관장님 로그인", login, true); }
-    if (allowed) btn("지금 저장", function(){ saveNow(true); }, !!user);
-    btn("백업 받기", exportBackup);
-    if (MODE === "storage") btn("덮어쓰기 전으로", sRestoreSnapshot);
-    else if (MODE !== "claude-db") btn("덮어쓰기 전으로", restoreSnapshot);
-    btn("백업 불러오기", function(){ ui.file.click(); });
-    btn("닫기", function(){ p.classList.add("jdc-hide"); });
+    var t = document.createElement("b"); t.className = "t"; t.textContent = "계정 · 저장"; p.appendChild(t);
+    function sec(title){ var h = document.createElement("div"); h.style.cssText = "margin:10px 0 4px;padding-top:10px;border-top:1px solid #e6e8ee;font-weight:800;font-size:13.5px"; h.textContent = title; p.appendChild(h); }
+    function line(txt, color){ var d = document.createElement("p"); d.style.margin = "0 0 8px"; if (color) d.style.color = color; d.textContent = txt; p.appendChild(d); }
+    function row(){ var r = document.createElement("div"); r.className = "r"; p.appendChild(r); return r; }
+    function btn(r, label, fn, main){ var b = document.createElement("button"); b.type = "button"; b.textContent = label; if (main) b.className = "main"; b.addEventListener("click", fn); r.appendChild(b); }
+
+    sec("① 이 앱 내용 저장 (클라우드)");
+    if (PUBLIC) line("아이들 게임용이라 로그인 없이 저장돼요.");
+    else if (!db) line("인터넷이 안 되거나 클라우드를 못 불러왔어요. 이 기기에는 계속 저장돼요.", "#b45309");
+    else if (allowed && user) line(user.email + " 로그인됨 · 바꾼 내용이 자동 저장돼요.", "#17643a");
+    else line("로그인 안 됨 · 이 기기에만 저장 중이에요. 로그인 계정: " + ADMIN + " (구글)", "#b45309");
+    var r1 = row();
+    if (db && !PUBLIC){
+      if (user){ btn(r1, "로그아웃", function(){ if (!confirm("클라우드 저장 계정(" + user.email + ")에서 로그아웃할까요?\n이 기기 기록은 그대로 남아요.")) return; auth.signOut().then(function(){ location.reload(); }); });
+                 btn(r1, "다른 계정으로", function(){ auth.signOut().then(login); }); }
+      else btn(r1, "구글 로그인 (" + ADMIN.split("@")[0] + ")", login, true);
+    }
+    if (allowed) btn(r1, "지금 저장", function(){ saveNow(true); });
+
+    sec("② 원생 명단 · 띠 · 줄넘기 급 (출결 서버)");
+    var R = window.JDR;
+    if (!R){ line("불러오는 중…"); needRoster(); }
+    else {
+      var st = R.state, who = R.who || "";
+      if (st === "live") line(who + " 로그인됨 · 출결 명단과 같이 움직여요.", "#17643a");
+      else if (st === "cache") line("로그인 안 됨 · 마지막에 받은 명단으로 보여요.", "#b45309");
+      else if (st === "connecting") line("연결 중…");
+      else line("로그인 안 됨 · 출결 계정(PC 출결 로그인하는 이메일)으로 로그인해요.", "#b45309");
+      var r2 = row();
+      if (st === "live"){ btn(r2, "로그아웃", function(){ if (!confirm("출결 서버(" + who + ")에서 로그아웃할까요?\n이 기기 기록은 그대로 남아요.")) return; R.logout().then(renderPanel); });
+                          btn(r2, "다른 계정으로", function(){ R.logout().then(function(){ R.login(); }); }); }
+      else btn(r2, "출결 로그인", function(){ R.login(); }, true);
+    }
+
+    sec("백업");
+    var r3 = row();
+    btn(r3, "백업 받기", exportBackup);
+    if (MODE === "storage") btn(r3, "덮어쓰기 전으로", sRestoreSnapshot);
+    else if (MODE !== "claude-db") btn(r3, "덮어쓰기 전으로", restoreSnapshot);
+    btn(r3, "백업 불러오기", function(){ ui.file.click(); });
+    var r4 = row(); r4.style.marginTop = "8px"; btn(r4, "닫기", function(){ p.classList.add("jdc-hide"); });
   }
   function bar(msg, label, fn){
     var old = document.getElementById("jdc-bar"); if (old) old.remove();
@@ -693,7 +727,7 @@
       db = fapp.database(); auth = fapp.auth();
       auth.onAuthStateChanged(function(u){
         user = u;
-        if (u && u.email !== ADMIN){ bar(u.email + " 계정은 관리자 권한이 없어요"); auth.signOut(); return; }
+        if (u && u.email !== ADMIN){ bar(u.email + " 계정은 이 저장소 계정이 아니에요 · " + ADMIN + " 으로 로그인해 주세요", "다시 로그인", login); auth.signOut(); return; }
         var was = allowed;
         allowed = PUBLIC || !!(u && u.email === ADMIN);
         api.isAdmin = !!(u && u.email === ADMIN);
