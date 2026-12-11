@@ -140,6 +140,9 @@
       if (user){ btn(r1, "로그아웃", function(){ if (!confirm("클라우드 저장 계정(" + user.email + ")에서 로그아웃할까요?\n이 기기 기록은 그대로 남아요.")) return; auth.signOut().then(function(){ location.reload(); }); });
                  btn(r1, "다른 계정으로", function(){ auth.signOut().then(login); }); }
       else btn(r1, "구글 로그인 (" + ADMIN.split("@")[0] + ")", login, true);
+      /* 12/11 크롬에 그 계정이 없을 때: 같은 화면을 파이어폭스에서 열어요 (안드로이드 · 파이어폭스가 아닐 때만 보여요) */
+      if (!user && /Android/i.test(navigator.userAgent) && !/Firefox/i.test(navigator.userAgent))
+        btn(r1, "파이어폭스로 열기", function(){ location.href = "intent://" + location.host + location.pathname + location.search + "#Intent;scheme=https;package=org.mozilla.firefox;end"; });
     }
     if (allowed) btn(r1, "지금 저장", function(){ saveNow(true); });
 
